@@ -204,11 +204,23 @@ class BaseModuleService:
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        remark: str | None = None,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
-            return self._run_action(entry_id, action)
+            return self._run_action(entry_id, action, remark, values or {})
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(
+        self,
+        entry_id: int,
+        action: str,
+        remark: str | None = None,
+        values: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         entry = store.find(self.MODULE, entry_id)
         if entry is None:
             return None, f"{self.ENTITY} {entry_id} 不存在或已归档"
@@ -267,15 +279,23 @@ class BaseModuleService:
         return None
 
     def _validate_equipment_status(self, values: dict[str, Any]) -> str | None:
-        """检查关联设备标定是否有效。"""
+        """检查关联设备标定是否有效（至少有一台已标定且无异常的仪器）。"""
         equip_modules = EQUIPMENT_MODULES.get(self.MODULE, [])
         if not equip_modules:
             return None
         for eq_module in equip_modules:
             equip_rows = store.rows(eq_module)
-            for eq_row in equip_rows:
-                if eq_row.get("abnormal") or eq_row.get("status") == "不合格":
-                    return f"equip_calib_failed_{eq_row.get('仪器编号', 'unknown')}"
+            if not equip_rows:
+                continue
+            if not any(
+                not eq_row.get("abnormal") and eq_row.get("status") == "已标定"
+                for eq_row in equip_rows
+            ):
+                failed = next(
+                    (r for r in equip_rows if r.get("abnormal") or r.get("status") == "不合格"),
+                    equip_rows[0],
+                )
+                return f"equip_calib_failed_{failed.get('仪器编号', 'unknown')}"
         return None
 
     def _check_cross_constraint(

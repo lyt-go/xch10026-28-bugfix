@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 领域动作的附加参数（如原位测试更正后的数值），由服务按需读取。
+    values: dict[str, Any] = Field(default_factory=dict)

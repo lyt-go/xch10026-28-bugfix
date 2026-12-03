@@ -178,6 +178,23 @@
       </form>
     </div>
 
+    <div v-if="correctionRow" class="modal-backdrop" data-testid="correction-modal">
+      <form class="modal" @submit.prevent="submitCorrection">
+        <h3>登记原位测试更正 — {{ correctionRow[meta.fields[0]] }}</h3>
+        <p class="page-desc">
+          更正登记后原报告交付范围不变；复核通过前，新建接件不得使用待更正材料。
+        </p>
+        <label class="create-field">
+          <span>更正后结果</span>
+          <input v-model="correctionValue" data-testid="correction-value" required />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="correctionRow = null">取消</button>
+          <button class="btn primary" data-testid="submit-correction" type="submit">确认登记</button>
+        </div>
+      </form>
+    </div>
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -199,7 +216,8 @@ const {
   stats, statusSummary, boreholeProgress, stratumVisualData,
   testLinkageData, statusBadge,
   resetFilters, exportRows, openCreate, submitCreate,
-  runAction, loadCrossSummary, rowClick,
+  runAction, loadCrossSummary, rowClick, reload,
+  correctionRow, correctionValue, submitCorrection,
 } = useWorkbench(moduleKeyRef)
 </script>
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from app.services.base import BaseModuleService
+from app.services import publication
 from app.services.project_register import ProjectRegisterService
 from app.services.borehole_record import BoreholeRecordService
 from app.services.stratum_layer import StratumLayerService
@@ -45,3 +46,7 @@ SERVICES: dict[str, BaseModuleService] = {
 
 def service_for(module: str) -> BaseModuleService | None:
     return SERVICES.get(module)
+
+
+# 供路由访问发布依据与更正事实（保持服务注册表是唯一入口）。
+publication_service = publication

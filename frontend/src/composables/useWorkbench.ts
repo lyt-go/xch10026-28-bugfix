@@ -32,6 +32,8 @@ export function useWorkbench(moduleKey: Ref<string>) {
   const crossSummary = ref<any>(null)
   const selectedRow = ref<EntryRow | null>(null)
   const rowCrossChain = ref<any>(null)
+  const correctionRow = ref<EntryRow | null>(null)
+  const correctionValue = ref('')
 
   const stats = computed(() => [
     { label: meta.metrics[0], value: total.value },
@@ -147,12 +149,33 @@ export function useWorkbench(moduleKey: Ref<string>) {
 
   async function runAction(action: string, row: EntryRow) {
     errorMessage.value = ''
+    if (action === '登记更正') {
+      correctionRow.value = row
+      correctionValue.value = ''
+      return
+    }
     try {
       const result = await applyAction(meta.key, Number(row.id), action)
       if (!result.ok) throw new Error(result.message)
       await reload()
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '操作失败'
+    }
+  }
+
+  async function submitCorrection() {
+    const row = correctionRow.value
+    if (!row) return
+    errorMessage.value = ''
+    try {
+      const result = await applyAction(meta.key, Number(row.id), '登记更正', {
+        更正后结果: correctionValue.value.trim(),
+      })
+      if (!result.ok) throw new Error(result.message)
+      correctionRow.value = null
+      await reload()
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : '更正登记失败'
     }
   }
 
@@ -213,6 +236,9 @@ export function useWorkbench(moduleKey: Ref<string>) {
     crossSummary,
     selectedRow,
     rowCrossChain,
+    correctionRow,
+    correctionValue,
+    submitCorrection,
     stats,
     statusSummary,
     boreholeProgress,

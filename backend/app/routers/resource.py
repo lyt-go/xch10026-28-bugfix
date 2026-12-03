@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.schemas import ActionPayload, ActionResult, EntryPayload, PageResult
-from app.services import service_for
+from app.services import service_for, publication_service
 from app.services.borehole_record import BoreholeRecordService
 from app.services.survey_report import SurveyReportService
 from app.services.equipment_calib import EquipmentCalibService
@@ -109,7 +109,9 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), payload.remark, payload.values
+    )
     return ActionResult(ok=entry is not None, message=message, entry=entry)
 
 
@@ -144,9 +146,41 @@ def borehole_chain(borehole_id: str) -> dict[str, Any]:
 
 @router.get("/report/{report_id}/completeness")
 def report_completeness(report_id: int) -> dict[str, Any]:
-    """报告完备度评估。"""
+    """报告完备度评估（只按本项目材料计算）。"""
     service = SurveyReportService()
     return service.generate_report_summary(report_id)
+
+
+@router.get("/report/{report_id}/publication")
+def report_publication(report_id: int) -> dict[str, Any]:
+    """报告本次发布依据：发布时冻结的钻孔与试验版本。"""
+    service = SurveyReportService()
+    entry = service.get_entry(report_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"报告编制 {report_id} 不存在")
+    record = publication_service.publication_for_report(report_id)
+    return {
+        "report": entry,
+        "publication": record,
+        "published_basis": record["发布依据"] if record else None,
+    }
+
+
+@router.get("/in-situ/{entry_id}/corrections")
+def in_situ_corrections(entry_id: int) -> dict[str, Any]:
+    """原位测试的更正登记与当前生效版本。"""
+    service = require_service("in_situ_test")
+    entry = service.get_entry(entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"测试记录 {entry_id} 不存在")
+    test_id = str(entry.get("测试编号", ""))
+    return {
+        "test": entry,
+        "corrections": [
+            c for c in publication_service.corrections() if c.get("测试编号") == test_id
+        ],
+        "effective_version": publication_service.effective_test_version(entry),
+    }
 
 
 @router.get("/equipment/readiness")
